@@ -35,6 +35,7 @@ namespace bustub {
 INDEX_TEMPLATE_ARGUMENTS
 class BPlusTreeInternalPage : public BPlusTreePage {
  public:
+  static constexpr size_t CAPACITY = INTERNAL_PAGE_SIZE;
   // must call initialize method after "create" a new node
   void Init(page_id_t page_id, page_id_t parent_id = INVALID_PAGE_ID, int max_size = INTERNAL_PAGE_SIZE);
 
@@ -42,8 +43,13 @@ class BPlusTreeInternalPage : public BPlusTreePage {
   void SetKeyAt(int index, const KeyType &key);
   auto ValueAt(int index) const -> ValueType;
 
+  auto EntryAt(int index) -> MappingType & { return array_[index]; }
+  auto EntryAt(int index) const -> const MappingType & { return array_[index]; }
+  auto ChildIndex(const KeyType &key, const KeyComparator &comparator) const -> int;
+  auto ValueIndex(ValueType child) const -> int;
+
  private:
-  // Flexible array member for page data.
-  MappingType array_[1];
+  // Entries occupy the remainder of the on-disk page.
+  MappingType array_[INTERNAL_PAGE_SIZE];
 };
 }  // namespace bustub

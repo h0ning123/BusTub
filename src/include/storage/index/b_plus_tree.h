@@ -10,7 +10,9 @@
 //===----------------------------------------------------------------------===//
 #pragma once
 
+#include <mutex>  // NOLINT
 #include <queue>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -20,6 +22,8 @@
 #include "storage/page/b_plus_tree_leaf_page.h"
 
 namespace bustub {
+
+class BPlusTreeWritePath;
 
 #define BPLUSTREE_TYPE BPlusTree<KeyType, ValueType, KeyComparator>
 
@@ -40,7 +44,7 @@ class BPlusTree {
 
  public:
   explicit BPlusTree(std::string name, BufferPoolManager *buffer_pool_manager, const KeyComparator &comparator,
-                     int leaf_max_size = LEAF_PAGE_SIZE, int internal_max_size = INTERNAL_PAGE_SIZE);
+                     int leaf_max_size = LEAF_PAGE_SIZE, int internal_max_size = InternalPage::CAPACITY);
 
   // Returns true if this B+ tree has no keys and values.
   auto IsEmpty() const -> bool;
@@ -61,6 +65,8 @@ class BPlusTree {
   auto Begin() -> INDEXITERATOR_TYPE;
   auto Begin(const KeyType &key) -> INDEXITERATOR_TYPE;
   auto End() -> INDEXITERATOR_TYPE;
+  auto begin() -> INDEXITERATOR_TYPE { return Begin(); }
+  auto end() -> INDEXITERATOR_TYPE { return End(); }
 
   // print the B+ tree
   void Print(BufferPoolManager *bpm);
@@ -75,7 +81,15 @@ class BPlusTree {
   void RemoveFromFile(const std::string &file_name, Transaction *transaction = nullptr);
 
  private:
-  void UpdateRootPageId(int insert_record = 0);
+  using ReadPage = typename INDEXITERATOR_TYPE::ReadPage;
+  void LoadRoot() const;
+  void UpdateRootPageId(page_id_t id);
+  auto FindLeaf(const KeyType *key) -> ReadPage;
+  void FindWritePath(const KeyType &key, bool insert, BPlusTreeWritePath *path);
+  void SplitAndInsert(LeafPage *leaf, int slot, const KeyType &key, const ValueType &value, BPlusTreeWritePath *path);
+  void PrepareRepair(BPlusTreeWritePath *path);
+  void RepairUnderflow(BPlusTreeWritePath *path, bool force = false);
+  void Reparent(page_id_t child, page_id_t parent);
 
   /* Debug Routines for FREE!! */
   void ToGraph(BPlusTreePage *page, BufferPoolManager *bpm, std::ofstream &out) const;
@@ -84,7 +98,9 @@ class BPlusTree {
 
   // member variable
   std::string index_name_;
-  page_id_t root_page_id_;
+  mutable page_id_t root_page_id_;
+  mutable std::once_flag load_root_;
+  mutable std::shared_mutex root_latch_;
   BufferPoolManager *buffer_pool_manager_;
   KeyComparator comparator_;
   int leaf_max_size_;

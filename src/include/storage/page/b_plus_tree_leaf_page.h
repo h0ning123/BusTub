@@ -42,6 +42,7 @@ namespace bustub {
 INDEX_TEMPLATE_ARGUMENTS
 class BPlusTreeLeafPage : public BPlusTreePage {
  public:
+  static constexpr size_t CAPACITY = LEAF_PAGE_SIZE;
   // After creating a new leaf page from buffer pool, must call initialize
   // method to set default values
   void Init(page_id_t page_id, page_id_t parent_id = INVALID_PAGE_ID, int max_size = LEAF_PAGE_SIZE);
@@ -50,9 +51,13 @@ class BPlusTreeLeafPage : public BPlusTreePage {
   void SetNextPageId(page_id_t next_page_id);
   auto KeyAt(int index) const -> KeyType;
 
+  auto EntryAt(int index) -> MappingType & { return array_[index]; }
+  auto EntryAt(int index) const -> const MappingType & { return array_[index]; }
+  auto LowerBound(const KeyType &key, const KeyComparator &comparator) const -> int;
+
  private:
   page_id_t next_page_id_;
-  // Flexible array member for page data.
-  MappingType array_[1];
+  // Entries occupy the remainder of the on-disk page.
+  MappingType array_[LEAF_PAGE_SIZE];
 };
 }  // namespace bustub
